@@ -24,4 +24,8 @@ object Prefs {
     /** On unless switched off in the app, so the monitor runs without a manual start. */
     fun enabled(c: Context) = sp(c).getBoolean(KEY_ON, true)
     fun setEnabled(c: Context, on: Boolean) = sp(c).edit().putBoolean(KEY_ON, on).apply()
-}
+
+    /** Ask Android to show the charging notification as a Live Update (status chip, lock
+     *  screen, Now Bar). Off = the plain notification from 1.0. */
+    fun liveUpdate(c: Context) = sp(c).getBoolean("live_update", true)
+    fun setLiveUpdate(c: Context, on: Boolean) = sp(c).edit().putBoolean("live_update", on).apply()}

@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Live Update (promoted notification) while charging. Not a runtime permission. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <application
         android:label="ChargeWatt"
@@ -26,6 +28,30 @@
             android:exported="false"
             android:label="Charging history"
             android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".ChargersActivity"
+            android:exported="false"
+            android:label="Chargers"
+            android:parentActivityName=".HistoryActivity" />
+
+        <activity
+            android:name=".ChargerActivity"
+            android:exported="false"
+            android:parentActivityName=".ChargersActivity" />
+
+        <!-- The charger picker opened from the notification: see-through, not in Recents. -->
+        <activity
+            android:name=".TagActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <receiver
+            android:name=".TagReceiver"
+            android:exported="false" />
 
         <service
             android:name=".ChargeMonitorService"

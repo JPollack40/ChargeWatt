@@ -24,6 +24,10 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var toggle: Button
     private lateinit var live: TextView
+    private lateinit var liveStatus: TextView
+    private lateinit var liveAllow: Button
+    private lateinit var liveToggle: Button
+    private lateinit var idleHide: Button
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -42,10 +46,30 @@ class MainActivity : Activity() {
 
         toggle = Button(this).apply { setOnClickListener { toggleMonitor() } }
         col.addView(toggle)
+        idleHide = Button(this).apply { setOnClickListener { openIdleChannelSettings() } }
+        col.addView(idleHide)
         col.addView(Button(this).apply {
             text = "Charging history"
             setOnClickListener { startActivity(Intent(this@MainActivity, HistoryActivity::class.java)) }
         })
+        col.addView(Button(this).apply {
+            text = "Chargers"
+            setOnClickListener { startActivity(Intent(this@MainActivity, ChargersActivity::class.java)) }
+        })
+
+        col.addView(header("Live Update (status chip, lock screen, Now Bar)"))
+        liveStatus = TextView(this).apply { textSize = 14f }
+        col.addView(liveStatus)
+        liveAllow = Button(this).apply { text = "Allow Live Updates"; setOnClickListener { openPromotionSettings() } }
+        col.addView(liveAllow)
+        liveToggle = Button(this).apply {
+            setOnClickListener {
+                Prefs.setLiveUpdate(this@MainActivity, !Prefs.liveUpdate(this@MainActivity))
+                ChargeMonitorService.refresh(this@MainActivity)
+                updateLiveUpdate()
+            }
+        }
+        col.addView(liveToggle)
 
         col.addView(header("Current unit (change if watts look 1000× off)"))
         col.addView(radios(
@@ -87,6 +111,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         updateToggle()
+        updateLiveUpdate()
         handler.post(refresh)
     }
 
@@ -106,6 +131,63 @@ class MainActivity : Activity() {
         val on = Prefs.enabled(this)
         toggle.text = if (on) "Monitor is on · turn off" else "Monitor is off · turn on"
         if (on) runCatching { ChargeMonitorService.start(this) } // make sure it's running
+
+        // Android requires the monitor to have a notification, but on Android 13+ you can switch
+        // off its "Monitor (not charging)" category: the monitor keeps running, unseen.
+        val idleOff = getSystemService(android.app.NotificationManager::class.java)
+            .getNotificationChannel(Notifs.CH_IDLE)?.importance == android.app.NotificationManager.IMPORTANCE_NONE
+        idleHide.visibility = if (on && Build.VERSION.SDK_INT >= 33) View.VISIBLE else View.GONE
+        idleHide.text = if (idleOff) "“Waiting for charger” is hidden · show it"
+                        else "Hide the “Waiting for charger” notification"
+    }
+
+    /** Opens the system switch for the waiting notification's category. */
+    private fun openIdleChannelSettings() {
+        val i = Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, Notifs.CH_IDLE)
+        try {
+            startActivity(i)
+        } catch (e: android.content.ActivityNotFoundException) {
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+        }
+    }
+
+    /** Whether Android lets ChargeWatt's charging notification show as a Live Update. */
+    private fun updateLiveUpdate() {
+        val on = Prefs.liveUpdate(this)
+        val supported = Build.VERSION.SDK_INT >= 36
+        val allowed = supported &&
+            getSystemService(android.app.NotificationManager::class.java).canPostPromotedNotifications()
+        liveStatus.text = when {
+            !supported -> "Needs Android 16 or later. This phone shows the normal notification."
+            !on -> "Off. Charging shows the normal notification."
+            allowed -> "On, and allowed by Android. While charging, the watts show in the status-bar chip, " +
+                "on the lock screen and in the Now Bar."
+            else -> "On, but Android isn't allowing Live Updates for ChargeWatt, so you'll see the normal " +
+                "notification. Tap Allow Live Updates and switch it on."
+        }
+        liveAllow.visibility = if (supported && on && !allowed) View.VISIBLE else View.GONE
+        liveToggle.visibility = if (supported) View.VISIBLE else View.GONE
+        liveToggle.text = if (on) "Turn Live Update off" else "Turn Live Update on"
+    }
+
+    private fun openPromotionSettings() {
+        if (Build.VERSION.SDK_INT < 36) return
+        val i = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+        try {
+            startActivity(i)
+        } catch (e: android.content.ActivityNotFoundException) {
+            // Not every phone has this screen: fall back to the app's notification settings.
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+        }
     }
 
     private fun updateLive() {

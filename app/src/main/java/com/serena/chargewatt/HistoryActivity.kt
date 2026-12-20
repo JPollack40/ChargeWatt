@@ -40,6 +40,11 @@ class HistoryActivity : Activity() {
             setPadding(pad, pad, pad, pad)
         }
 
+        col.addView(android.widget.Button(this).apply {
+            text = "Chargers"
+            setOnClickListener { startActivity(android.content.Intent(this@HistoryActivity, ChargersActivity::class.java)) }
+        })
+
         summary = TextView(this).apply { textSize = 15f; setTextColor(ChartColors.TEXT) }
         col.addView(summary)
 
@@ -63,6 +68,7 @@ class HistoryActivity : Activity() {
         col.addView(scatter)
 
         col.addView(header("Recent charges"))
+        col.addView(note("Tap a charge to tag (or change) the charger it used."))
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(list)
 
@@ -160,12 +166,24 @@ class HistoryActivity : Activity() {
             setTextColor(ChartColors.TEXT)
             val p = (8 * resources.displayMetrics.density).toInt()
             setPadding(0, p, 0, p)
+            val charger = when {
+                s.chargerName != null -> "🔌 ${s.chargerName}"
+                s.suggestedName != null -> "Suggested: ${s.suggestedName}? Tap to confirm"
+                else -> "No charger tagged"
+            }
             text = buildString {
                 append("${dayFmt.format(Date(s.start))}, ${timeFmt.format(Date(s.start))} · ${BatteryReader.sourceName(s.plugged)}\n")
                 append("${s.startLevel}→${s.endLevel}% in ${fmtMins(mins)} · avg ${"%.1f".format(s.avgW)} W · peak ${"%.1f".format(s.peakW)} W")
                 append("\n${"%.1f".format(s.energyWh)} Wh · max ${"%.1f".format(s.maxTemp)}°C")
                 span?.let { append(" · $it") }
+                s.lowAvgW?.let { append("\nBelow 50%: avg ${"%.1f".format(it)} W") }
+                append("\n$charger")
             }
+            isClickable = true
+            val tv = android.util.TypedValue()
+            context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            setBackgroundResource(tv.resourceId)
+            setOnClickListener { Chargers.showPicker(this@HistoryActivity, s.id) { load() } }
         }
     }
 

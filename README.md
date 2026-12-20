@@ -20,16 +20,29 @@ sized to sit next to the Wi-Fi and signal icons.
 The thresholds are in `Tier.kt`. The status bar can only draw an app's icon in one colour,
 so the tier is shown by how full the bolt is, not by colour.
 
-**Notification shade (while charging):** the live wattage first, refreshed every 2 s
+**Notification shade (while charging):** the wattage first, refreshed every 2 s (with Live Update off)
 (for example "17.4 W · Fast"), with a tier-coloured bolt, then charger type, battery %,
 the session's peak, volts, amps and temperature. The tier uses a ~10 s average so the bolt
 doesn't flicker between tiers.
 
+**Live Update (Android 16 and later):** while charging, the notification is shown as a Live
+Update. The wattage (for example "17W") sits in a chip in the status bar, and the charge
+shows on the lock screen and in Samsung's Now Bar. One UI shows one chip at a time, so another
+live item (a Samsung sports score, say) can take the chip while it lasts. On
+Android 17 it shows three numbers: watts, battery % and temperature. It's redrawn only when
+the whole-watt number, the tier, the battery % or the charger changes, so the chip doesn't
+flicker. Turn it off in the app (**Live Update** section) to get the plain notification
+back. If the app says Android isn't allowing it, tap **Allow Live Updates** and switch it on.
+On Samsung phones the chip and Now Bar also need **Developer options → More settings →
+Live notifications for all apps** switched on; without it One UI ignores the Live Update.
+
 **Not charging:** a minimised "Waiting for charger" notification at the bottom of the shade,
-with no status-bar icon.
+with no status-bar icon. To hide it completely, tap **Hide the "Waiting for charger"
+notification** in the app and switch that category off: the monitor keeps running and
+still reacts to a charger at once (Android 13+).
 
 **App:** live raw readings, the current-unit setting, the tier list, an on/off switch for the
-monitor, and **Charging history**.
+monitor, the Live Update switch, **Charging history** and **Chargers**.
 
 ## Charging history
 
@@ -38,7 +51,7 @@ Every charge is recorded while the monitor is on, in a small on-phone SQLite dat
 
 | What                                   | Kept     | Size                 |
 |----------------------------------------|----------|----------------------|
-| One row per charge (start/end %, charger, average and peak W, energy, max temperature) | forever | < 100 bytes a charge |
+| One row per charge (start/end time and %, source type, the charger you tagged, average and peak W, average W below 50%, early peak, energy, max temperature) | forever | < 150 bytes a charge |
 | Per battery % per charge (average/peak W, temperature, when that % was reached) | forever | ~3 KB a charge |
 | A reading every 10 s                   | 30 days  | ~18 KB an hour of charging |
 
@@ -54,6 +67,30 @@ The history screen shows:
 - a list of charges with duration, energy, and the 20→80% time when a charge covers it
 
 Tap a chart to read values, or drag sideways along it. Swiping up and down scrolls the page.
+
+## Chargers
+
+Android can't tell one charger or cable from another, so you name them yourself
+(for example "Desk 45W brick", "Car mount", "Bedside pad") and tag charges with them:
+
+- **While charging:** the notification has a **Tag charger** button. A minute into a new
+  charge, if you've tagged charges on the same kind of source (wall, USB, wireless) before,
+  it suggests the charger whose early peak matches best: tap **✓ name** to confirm, or
+  **Other charger** to pick. It never tags a charge by itself.
+- **Later:** tap any charge in Charging history to tag it or change its charger.
+
+The **Chargers** screen (from the main screen or Charging history) has one row per charger:
+number of charges, typical peak watts, typical average watts **below 50%**, and when it was
+last used. It's sorted by the below-50% figure: above 50% every charger slows down as the
+battery fills, so that part of a charge says little about the charger. "Typical" is the
+median of the charger's charges.
+
+A charger gets a **⚠** when its last 3 charges ran more than 20% slower (below 50%) than the
+up to 10 charges before them, which usually means a worn cable. Chargers with fewer than 6
+below-50% charges are compared on early peak instead.
+
+Tap a charger to see its charges (tap one to retag it), or to **Rename**, **Merge** it into
+another (its charges move across), or **Delete** it (its charges stay, untagged).
 
 ## Always on
 
@@ -84,7 +121,7 @@ Tap a chart to read values, or drag sideways along it. Swiping up and down scrol
 ## Build and install
 
 Toolchain: AGP 9.5.0 with built-in Kotlin (no kotlin-android plugin), Gradle 9.6.0
-wrapper, compileSdk/targetSdk 36, minSdk 26, Java 17.
+wrapper, compileSdk 37, targetSdk 36, minSdk 26, Java 17.
 
 **Android Studio:** File → Open → this folder, let Gradle sync, press Run.
 
@@ -123,6 +160,8 @@ Open ChargeWatt once and allow notifications.
 | `HistoryActivity.kt`, `Charts.kt` | History screen and the Canvas-drawn charts |
 | `BootReceiver.kt`, `Watchdog.kt` | Restart after reboot/update; 15-minute watchdog job |
 | `MainActivity.kt`, `Prefs.kt` | Main screen and settings |
+| `Chargers.kt`, `ChargersActivity.kt` | Named chargers: tagging, suggestions, the Chargers screens, weak-charger check |
+| `assets/migrations/` | Database upgrades, one SQL file per version (also run by the migration test) |
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 

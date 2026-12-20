@@ -38,7 +38,8 @@ val keystorePath: String? = System.getenv("CHARGEWATT_KEYSTORE_FILE") ?: signing
 
 android {
     namespace = "com.serena.chargewatt"
-    compileSdk = 36
+    // 37 for Notification.MetricStyle (Android 17). targetSdk stays 36; new APIs are gated by SDK_INT.
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.serena.chargewatt"
