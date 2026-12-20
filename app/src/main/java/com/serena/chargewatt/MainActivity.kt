@@ -99,7 +99,7 @@ class MainActivity : Activity() {
 
     private fun updateToggle() {
         val on = Prefs.enabled(this)
-        toggle.text = if (on) "Stop monitor" else "Start monitor"
+        toggle.text = if (on) "Monitor is on · turn off" else "Monitor is off · turn on"
         if (on) runCatching { ChargeMonitorService.start(this) } // make sure it's running
     }
 

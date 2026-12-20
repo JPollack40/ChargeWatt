@@ -6,6 +6,9 @@ import android.content.Context
 enum class CurrentUnit { AUTO, MICROAMPS, MILLIAMPS }
 
 object Prefs {
+    // New key: an "off" saved before the monitor became on-by-default is ignored.
+    private const val KEY_ON = "monitor_on"
+
     private fun sp(c: Context) = c.getSharedPreferences("chargewatt", Context.MODE_PRIVATE)
 
     fun currentUnit(c: Context): CurrentUnit =
@@ -18,6 +21,7 @@ object Prefs {
     fun seenMicroamps(c: Context) = sp(c).getBoolean("seen_microamps", false)
     fun setSeenMicroamps(c: Context) = sp(c).edit().putBoolean("seen_microamps", true).apply()
 
-    fun enabled(c: Context) = sp(c).getBoolean("enabled", false)
-    fun setEnabled(c: Context, on: Boolean) = sp(c).edit().putBoolean("enabled", on).apply()
+    /** On unless switched off in the app, so the monitor runs without a manual start. */
+    fun enabled(c: Context) = sp(c).getBoolean(KEY_ON, true)
+    fun setEnabled(c: Context, on: Boolean) = sp(c).edit().putBoolean(KEY_ON, on).apply()
 }
