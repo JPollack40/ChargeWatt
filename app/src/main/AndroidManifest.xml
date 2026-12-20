@@ -8,7 +8,7 @@
 
     <application
         android:label="ChargeWatt"
-        android:icon="@android:drawable/ic_lock_idle_charging"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.DarkActionBar"
         android:allowBackup="true">
 
