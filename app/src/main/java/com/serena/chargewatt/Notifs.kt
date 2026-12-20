@@ -1,0 +1,81 @@
+package com.serena.chargewatt
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.BatteryManager
+
+object Notifs {
+    const val ID = 1
+    private const val CH_CHARGING = "charging"
+    private const val CH_IDLE = "idle"
+
+    fun createChannels(c: Context) {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        // LOW: icon shows in the status bar, no sound or pop-up.
+        nm.createNotificationChannel(
+            NotificationChannel(CH_CHARGING, "Charging speed", NotificationManager.IMPORTANCE_LOW).apply {
+                setShowBadge(false)
+                description = "Live wattage while charging"
+            }
+        )
+        // MIN: tucked away in the shade, no status-bar icon while not charging.
+        nm.createNotificationChannel(
+            NotificationChannel(CH_IDLE, "Monitor (not charging)", NotificationManager.IMPORTANCE_MIN).apply {
+                setShowBadge(false)
+                description = "Shown while waiting for a charger"
+            }
+        )
+    }
+
+    private fun openApp(c: Context) = PendingIntent.getActivity(
+        c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+    )
+
+    fun idle(c: Context, r: Reading?): Notification {
+        val text = when {
+            r == null -> "Waiting for charger"
+            r.plugged != 0 && r.status == BatteryManager.BATTERY_STATUS_FULL -> "Plugged in · battery full"
+            r.plugged != 0 -> "Plugged in · not charging"
+            else -> "Waiting for charger · ${r.level}%"
+        }
+        return Notification.Builder(c, CH_IDLE)
+            .setSmallIcon(Icon.createWithBitmap(IconRenderer.idle()))
+            .setContentTitle("ChargeWatt")
+            .setContentText(text)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setContentIntent(openApp(c))
+            .build()
+    }
+
+    fun charging(c: Context, r: Reading, watts: Double?, peak: Double): Notification {
+        val tier = watts?.let { Tier.of(it) }
+        val title = if (watts == null || tier == null) "Charging · reading…"
+                    else "${tier.label} · ${"%.1f".format(watts)} W"
+        val text = buildString {
+            append("%.2f V".format(r.volts))
+            r.amps?.let { append(" · %.2f A".format(it)) }
+            append(" · %.1f°C".format(r.tempC))
+        }
+        val sub = "${BatteryReader.sourceName(r.plugged)} · ${r.level}% · peak ${"%.1f".format(peak)} W"
+
+        return Notification.Builder(c, CH_CHARGING)
+            .setSmallIcon(Icon.createWithBitmap(IconRenderer.render(watts, tier, Prefs.iconMode(c))))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSubText(sub)
+            .setColor(tier?.color ?: 0xFF9E9E9E.toInt())
+            .setProgress(100, r.level.coerceIn(0, 100), false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setContentIntent(openApp(c))
+            .build()
+    }
+}

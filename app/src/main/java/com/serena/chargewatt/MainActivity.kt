@@ -1,0 +1,148 @@
+package com.serena.chargewatt
+
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.TextView
+
+class MainActivity : Activity() {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var toggle: Button
+    private lateinit var live: TextView
+
+    private val refresh = object : Runnable {
+        override fun run() {
+            updateLive()
+            handler.postDelayed(this, 1_000)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+        }
+
+        toggle = Button(this).apply { setOnClickListener { toggleMonitor() } }
+        col.addView(toggle)
+
+        col.addView(header("Status bar icon"))
+        col.addView(radios(
+            listOf("Wattage number" to IconMode.NUMBER, "Tier (bolt + bars)" to IconMode.TIER,
+                   "Number + tier bars" to IconMode.BOTH),
+            Prefs.iconMode(this)
+        ) { Prefs.setIconMode(this, it) })
+
+        col.addView(header("Current unit (change if watts look 1000× off)"))
+        col.addView(radios(
+            listOf("Auto" to CurrentUnit.AUTO, "Microamps (µA)" to CurrentUnit.MICROAMPS,
+                   "Milliamps (mA)" to CurrentUnit.MILLIAMPS),
+            Prefs.currentUnit(this)
+        ) { Prefs.setCurrentUnit(this, it) })
+
+        col.addView(header("Live reading"))
+        live = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 14f }
+        col.addView(live)
+
+        col.addView(header("Tiers"))
+        col.addView(TextView(this).apply {
+            text = Tier.entries.joinToString("\n") { t ->
+                val next = Tier.entries.getOrNull(t.ordinal + 1)?.minWatts
+                val range = if (next == null) "≥ ${fmt(t.minWatts)} W" else "${fmt(t.minWatts)}–${fmt(next)} W"
+                "${"▮".repeat(t.bars)}${"▯".repeat(4 - t.bars)}  ${t.label}  ($range)"
+            }
+            textSize = 15f
+        })
+
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateToggle()
+        handler.post(refresh)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(refresh)
+        super.onPause()
+    }
+
+    private fun toggleMonitor() {
+        val on = !Prefs.enabled(this)
+        Prefs.setEnabled(this, on)
+        if (on) ChargeMonitorService.start(this) else ChargeMonitorService.stop(this)
+        updateToggle()
+    }
+
+    private fun updateToggle() {
+        val on = Prefs.enabled(this)
+        toggle.text = if (on) "Stop monitor" else "Start monitor"
+        if (on) runCatching { ChargeMonitorService.start(this) } // make sure it's running
+    }
+
+    private fun updateLive() {
+        val r = BatteryReader.read(this) ?: run { live.text = "No battery data"; return }
+        val status = when (r.status) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> "charging"
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> "discharging"
+            BatteryManager.BATTERY_STATUS_FULL -> "full"
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "not charging"
+            else -> "unknown"
+        }
+        live.text = buildString {
+            appendLine("Source:        ${BatteryReader.sourceName(r.plugged)} ($status)")
+            appendLine("Raw current:   ${r.rawCurrent}")
+            appendLine("Raw voltage:   ${r.rawVoltage}")
+            appendLine("Current:       ${r.amps?.let { "%.3f A".format(it) } ?: "n/a"}")
+            appendLine("Voltage:       ${"%.3f V".format(r.volts)}")
+            appendLine("Power:         ${r.watts?.let { "%.2f W".format(it) } ?: "n/a"}")
+            r.watts?.takeIf { r.charging }?.let { appendLine("Tier:          ${Tier.of(it).label}") }
+            appendLine("Battery:       ${r.level}%  ${"%.1f".format(r.tempC)}°C")
+        }
+    }
+
+    private fun header(s: String) = TextView(this).apply {
+        text = s
+        textSize = 13f
+        setTypeface(typeface, Typeface.BOLD)
+        setPadding(0, (20 * resources.displayMetrics.density).toInt(), 0, 4)
+    }
+
+    private fun <T> radios(options: List<Pair<String, T>>, current: T, onPick: (T) -> Unit): View {
+        val g = RadioGroup(this)
+        options.forEach { (label, value) ->
+            val b = RadioButton(this).apply {
+                text = label
+                id = View.generateViewId()
+                isChecked = value == current
+                setOnClickListener { onPick(value) }
+            }
+            g.addView(b)
+        }
+        return g
+    }
+
+    private fun fmt(w: Double) = if (w % 1.0 == 0.0) w.toInt().toString() else w.toString()
+}
