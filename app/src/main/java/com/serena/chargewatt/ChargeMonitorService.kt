@@ -20,11 +20,15 @@ class ChargeMonitorService : Service() {
 
     companion object {
         private const val CHARGING_MS = 2_000L
-        // Backstop for when Samsung holds back the plug-in broadcasts (seen on the Fold 8:
-        // POWER_CONNECTED never arrived, so the switch waited for this poll). Reading the
-        // sticky battery intent is cheap.
-        private const val IDLE_MS = 5_000L
+        // Backstop only: plug-in is normally caught at once by the BATTERY_CHANGED receiver.
+        // This poll covers the rare case where Samsung holds that broadcast back, at the cost
+        // of up to 30 s delay then.
+        private const val IDLE_MS = 30_000L
         private const val SMOOTHING = 5 // samples averaged (~10 s)
+
+        /** True while the service is alive in this process (checked by [Watchdog]). */
+        @Volatile var running = false
+            private set
 
         fun start(c: Context) = c.startForegroundService(Intent(c, ChargeMonitorService::class.java))
         fun stop(c: Context) = c.stopService(Intent(c, ChargeMonitorService::class.java))
