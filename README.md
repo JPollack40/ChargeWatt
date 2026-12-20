@@ -1,32 +1,127 @@
 # ChargeWatt
 
-Shows live charging wattage in the Android status bar and notification shade, with a
-different status-bar indicator per speed tier.
-
-## Build and install
-1. Android Studio → File → Open → this `ChargeWatt` folder. Let Gradle sync. (Same toolchain as Earshot: AGP 9.5.0, Gradle 9.6.0, built-in Kotlin, API 36.)
-2. Phone: Developer options → USB debugging on, plug into the PC.
-3. Press Run. (Or Build → Build App Bundle(s)/APK(s) → Build APK(s) and sideload the APK.)
-4. Open ChargeWatt once and allow notifications. The monitor starts by itself and stays on (it restarts after reboots and updates).
+Live charging wattage for Android, in the status bar and the notification shade, plus a
+history of every charge with graphs. No third-party dependencies; built and tested on a
+Samsung Galaxy Z Fold 8 (One UI, Android 17).
 
 ## What you see
-- Status bar while charging: a lightning bolt that fills up as charging gets faster (empty = Trickle, solid = Super fast).
-- Shade: live watts (updated every 2 s) and tier, then volts, amps, temperature, source, battery %, session peak.
-- Not charging: a minimized "waiting for charger" notification (no status-bar icon).
 
-## Tiers (edit in `Tier.kt`)
-| Bolt | Tier       | Watts   |
-|------|------------|---------|
-| empty | Trickle    | < 2.5   |
-| ¼ full | Slow       | 2.5–7.5 |
-| ½ full | Standard   | 7.5–15  |
-| ¾ full | Fast       | 15–25   |
-| full | Super fast | ≥ 25    |
+**Status bar (while charging):** a lightning bolt that fills up as charging gets faster,
+sized to sit next to the Wi-Fi and signal icons.
 
-## Notes
-- Watts = battery current × battery voltage, i.e. power going *into the battery*. It's lower
-  than the charger's rating (conversion losses, phone's own draw) and falls as the battery
-  fills past ~80% or gets warm. That's normal.
-- Phones disagree on units for current. If readings look 1000× off, change "Current unit"
-  in the app; the Live reading panel shows the raw numbers.
-- If the monitor stops after a while, set ChargeWatt's battery usage to "Unrestricted".
+| Bolt   | Tier       | Watts    |
+|--------|------------|----------|
+| empty  | Trickle    | < 2.5    |
+| ¼ full | Slow       | 2.5–7.5  |
+| ½ full | Standard   | 7.5–15   |
+| ¾ full | Fast       | 15–25    |
+| full   | Super fast | ≥ 25     |
+
+The thresholds are in `Tier.kt`. The status bar can only draw an app's icon in one colour,
+so the tier is shown by how full the bolt is, not by colour.
+
+**Notification shade (while charging):** the live wattage first, refreshed every 2 s
+(for example "17.4 W · Fast"), with a tier-coloured bolt, then charger type, battery %,
+the session's peak, volts, amps and temperature. The tier uses a ~10 s average so the bolt
+doesn't flicker between tiers.
+
+**Not charging:** a minimised "Waiting for charger" notification at the bottom of the shade,
+with no status-bar icon.
+
+**App:** live raw readings, the current-unit setting, the tier list, an on/off switch for the
+monitor, and **Charging history**.
+
+## Charging history
+
+Every charge is recorded while the monitor is on, in a small on-phone SQLite database
+(`history.db`). Nothing leaves the phone.
+
+| What                                   | Kept     | Size                 |
+|----------------------------------------|----------|----------------------|
+| One row per charge (start/end %, charger, average and peak W, energy, max temperature) | forever | < 100 bytes a charge |
+| Per battery % per charge (average/peak W, temperature, when that % was reached) | forever | ~3 KB a charge |
+| A reading every 10 s                   | 30 days  | ~18 KB an hour of charging |
+
+Roughly 1–2 MB a year plus up to ~15 MB of recent detail. Unplugging and replugging within
+90 s counts as the same charge; plug-ins shorter than ~30 s are dropped.
+
+The history screen shows:
+- a summary of the last 30 days (charges, average watts, best peak, energy charged)
+- **Watts by battery %:** the latest charge against the 30-day average, which shows how
+  charging slows as the battery fills
+- **Average and peak watts per charge** for the last 30 charges
+- **Watts by battery temperature:** whether heat is slowing charging
+- a list of charges with duration, energy, and the 20→80% time when a charge covers it
+
+Tap a chart to read values, or drag sideways along it. Swiping up and down scrolls the page.
+
+## Always on
+
+- The monitor starts the first time the app is opened (Android doesn't let a newly
+  installed app run anything before that) and then stays on.
+- It restarts itself after reboots and app updates, and a watchdog job checks every
+  ~15 minutes that it's still running.
+- While unplugged it checks the battery every 30 s, without keeping the phone awake.
+  Plugging in is detected immediately (within ~0.1 s on the Fold 8).
+- Set ChargeWatt's battery usage to **Unrestricted** (Settings → Apps → ChargeWatt →
+  Battery). Samsung can otherwise put the app to sleep, and the watchdog's background
+  restart is only allowed for unrestricted apps.
+- The notification uses normal priority with sound, vibration and pop-ups off. One UI keeps
+  "silent" notifications out of the status bar, which would hide the bolt.
+
+## How the numbers are worked out
+
+- Watts = battery current (`BatteryManager.BATTERY_PROPERTY_CURRENT_NOW`) × battery voltage,
+  i.e. power going *into the battery*. It's lower than the charger's rating (conversion
+  losses, the phone's own use) and falls as the battery fills past ~80% or gets warm.
+  That's normal.
+- Phones report current in microamps or milliamps. **Auto** picks the unit from the size of
+  the number and, once it has seen a reading of 20,000 or more, sticks with microamps so a
+  small top-off current isn't misread. The Galaxy Z Fold 8 reports microamps (about
+  4,000,000 at ~17.6 W). If readings ever look 1000× off, choose the unit in the app; the
+  Live reading panel shows the raw numbers.
+
+## Build and install
+
+Toolchain: AGP 9.5.0 with built-in Kotlin (no kotlin-android plugin), Gradle 9.6.0
+wrapper, compileSdk/targetSdk 36, minSdk 26, Java 17.
+
+**Android Studio:** File → Open → this folder, let Gradle sync, press Run.
+
+**Command line (Windows):**
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat assembleDebug
+```
+
+If Gradle can't find the SDK, create `local.properties` (git-ignored) with
+`sdk.dir=C\:\\Users\\<you>\\AppData\\Local\\Android\\Sdk`. The APK is written to
+`app\build\outputs\apk\debug\app-debug.apk`.
+
+**Install over Wireless debugging:** on the phone, Developer options → Wireless debugging.
+The first time, pair with **Pair device with pairing code** and
+`adb pair <ip>:<pairing port>` (type the code when asked). Then:
+
+```powershell
+adb connect <ip>:<port>
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+Open ChargeWatt once and allow notifications.
+
+## Code map
+
+| File | What it does |
+|------|--------------|
+| `ChargeMonitorService.kt` | Foreground service (type `specialUse`): reads the battery, updates the notification, feeds the recorder |
+| `BatteryReader.kt` | Reads current, voltage, level, temperature; current-unit handling |
+| `Notifs.kt` | Notification channels and the charging / waiting notifications |
+| `IconRenderer.kt` | Draws the filling bolt (status bar, shade, app) |
+| `Tier.kt` | Speed tiers and thresholds |
+| `Recorder.kt`, `HistoryDb.kt` | Charging history: session tracking and the SQLite database |
+| `HistoryActivity.kt`, `Charts.kt` | History screen and the Canvas-drawn charts |
+| `BootReceiver.kt`, `Watchdog.kt` | Restart after reboot/update; 15-minute watchdog job |
+| `MainActivity.kt`, `Prefs.kt` | Main screen and settings |
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
