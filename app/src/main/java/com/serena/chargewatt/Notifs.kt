@@ -11,15 +11,23 @@ import android.os.BatteryManager
 
 object Notifs {
     const val ID = 1
-    private const val CH_CHARGING = "charging"
+    // A channel's importance can't be changed after it's created, so raising it needs a new id.
+    private const val CH_CHARGING = "charging_v2"
+    private const val CH_CHARGING_OLD = "charging"
     private const val CH_IDLE = "idle"
 
     fun createChannels(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
-        // LOW: icon shows in the status bar, no sound or pop-up.
+        nm.deleteNotificationChannel(CH_CHARGING_OLD)
+        // DEFAULT, but with sound and vibration off. Samsung's One UI keeps "silent" (LOW)
+        // notifications out of the status bar, so LOW would hide the wattage icon. DEFAULT
+        // doesn't pop up (only HIGH does), and setOnlyAlertOnce keeps updates quiet.
         nm.createNotificationChannel(
-            NotificationChannel(CH_CHARGING, "Charging speed", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CH_CHARGING, "Charging speed", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+                enableLights(false)
                 description = "Live wattage while charging"
             }
         )
