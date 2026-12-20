@@ -185,8 +185,8 @@ Samsung, Galaxy and Galaxy Z Fold are trademarks of Samsung Electronics; Android
 trademark of Google LLC. ChargeWatt isn't affiliated with or endorsed by either. They're
 named only to say what the app was tested on.
 
-The release APK is signed with a development (debug) key and is meant for sideloading. If you
-install it, you do so at your own risk.
+The release APK is signed with ChargeWatt's own release key and is meant for sideloading (or
+updating from the app hub). If you install it, you do so at your own risk.
 
 ## License
 
