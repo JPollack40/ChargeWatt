@@ -32,6 +32,7 @@ class ChargeMonitorService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var nm: NotificationManager
+    private val recorder by lazy { Recorder(this) }
     private val window = ArrayDeque<Double>()
     private var peak = 0.0
     private var lastState: String? = null
@@ -85,6 +86,8 @@ class ChargeMonitorService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        recorder.notCharging()
+        recorder.close()
         runCatching { unregisterReceiver(powerReceiver) }
         super.onDestroy()
     }
@@ -95,6 +98,7 @@ class ChargeMonitorService : Service() {
 
         if (!r.charging) {
             window.clear()
+            recorder.notCharging()
             peak = 0.0
             val state = "idle:${r.plugged}:${r.status}:${r.level}"
             if (state != lastState) {
@@ -112,6 +116,7 @@ class ChargeMonitorService : Service() {
         val avg = if (window.isEmpty()) null else window.average()
         if (avg != null && avg > peak) peak = avg
         nm.notify(Notifs.ID, Notifs.charging(this, r, avg, peak))
+        avg?.let { recorder.charging(r, it) }
         return CHARGING_MS
     }
 }

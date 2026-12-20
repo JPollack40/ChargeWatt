@@ -2,6 +2,7 @@ package com.serena.chargewatt
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
@@ -41,6 +42,10 @@ class MainActivity : Activity() {
 
         toggle = Button(this).apply { setOnClickListener { toggleMonitor() } }
         col.addView(toggle)
+        col.addView(Button(this).apply {
+            text = "Charging history"
+            setOnClickListener { startActivity(Intent(this@MainActivity, HistoryActivity::class.java)) }
+        })
 
         col.addView(header("Current unit (change if watts look 1000× off)"))
         col.addView(radios(

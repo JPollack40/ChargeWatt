@@ -21,6 +21,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".HistoryActivity"
+            android:exported="false"
+            android:label="Charging history"
+            android:parentActivityName=".MainActivity" />
+
         <service
             android:name=".ChargeMonitorService"
             android:exported="false"
