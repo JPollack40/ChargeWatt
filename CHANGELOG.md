@@ -27,4 +27,5 @@ First release, tested on a Samsung Galaxy Z Fold 8 (One UI, Android 17).
 
 ### App
 - Bolt app icon (adaptive, with a themed-icon layer).
-- No third-party dependencies.
+- No third-party dependencies and no internet permission.
+- Released under the MIT License.

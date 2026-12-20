@@ -34,7 +34,7 @@ monitor, and **Charging history**.
 ## Charging history
 
 Every charge is recorded while the monitor is on, in a small on-phone SQLite database
-(`history.db`). Nothing leaves the phone.
+(`history.db`). The app has no internet access; see [Privacy](#privacy).
 
 | What                                   | Kept     | Size                 |
 |----------------------------------------|----------|----------------------|
@@ -125,3 +125,30 @@ Open ChargeWatt once and allow notifications.
 | `MainActivity.kt`, `Prefs.kt` | Main screen and settings |
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
+
+## Privacy
+
+ChargeWatt has no internet permission and contains no networking code, so it can't send
+anything anywhere. It has no ads, analytics or accounts. Its only permissions are to show
+notifications, run its foreground service, and restart after a reboot.
+
+Charging history and settings are stored only in the app's private storage on the phone.
+If Android's device backup is turned on, the system may include them in that backup, as it
+does for most apps. Uninstalling the app deletes them.
+
+## Disclaimer
+
+ChargeWatt is an unofficial personal project. Readings come from what the phone's battery
+hardware reports and are estimates, not lab measurements; they can differ from a USB power
+meter or the charger's rating. Don't rely on them for safety decisions.
+
+Samsung, Galaxy and Galaxy Z Fold are trademarks of Samsung Electronics; Android is a
+trademark of Google LLC. ChargeWatt isn't affiliated with or endorsed by either. They're
+named only to say what the app was tested on.
+
+The release APK is signed with a development (debug) key and is meant for sideloading. If you
+install it, you do so at your own risk.
+
+## License
+
+[MIT](LICENSE). Provided "as is", without warranty of any kind.
