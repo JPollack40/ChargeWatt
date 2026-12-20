@@ -44,7 +44,7 @@ class HistoryActivity : Activity() {
         col.addView(summary)
 
         col.addView(header("Watts by battery %"))
-        col.addView(note("How charging slows as the battery fills. Touch and drag to read values."))
+        col.addView(note("How charging slows as the battery fills. Tap a chart or drag sideways to read values."))
         curve = LineChart(this).apply { xTitle = "Battery level"; xRange = 0f to 100f }
         col.addView(curve)
         curveNote = note("")

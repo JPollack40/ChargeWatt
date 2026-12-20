@@ -84,8 +84,8 @@ abstract class ChartView(c: Context) : View(c) {
         y0 = 0f; y1 = yTicks.last()
 
         val legendH = if (legend.size >= 2) dp(22f) else 0f
-        val yLabelW = yTicks.maxOf { label.measureText(fmtTick(it)) } + dp(6f)
-        plot.set(yLabelW, legendH + dp(8f), width - dp(10f), height - dp(if (xTitle.isEmpty()) 22f else 36f))
+        val yLabelW = yTicks.withIndex().maxOf { (i, t) -> label.measureText(yLabel(i, t)) } + dp(8f)
+        plot.set(yLabelW, legendH + dp(10f), width - dp(10f), height - dp(if (xTitle.isEmpty()) 22f else 36f))
 
         // Legend: a short line of the series colour, then the name in text colour.
         if (legend.size >= 2) {
@@ -105,11 +105,14 @@ abstract class ChartView(c: Context) : View(c) {
         for ((i, t) in yTicks.withIndex()) {
             val y = py(t)
             cv.drawLine(plot.left, y, plot.right, y, grid)
-            val s = fmtTick(t) + if (i == yTicks.lastIndex) " $yUnit" else ""
-            cv.drawText(s, plot.left - dp(6f), y + dp(4f), label)
+            cv.drawText(yLabel(i, t), plot.left - dp(6f), y + dp(4f), label)
         }
         label.textAlign = Paint.Align.CENTER
-        for ((x, s) in xLabels()) cv.drawText(s, px(x), plot.bottom + dp(15f), label)
+        for ((x, s) in xLabels()) {
+            // Keep edge labels (0%, 100%) fully on screen.
+            val half = label.measureText(s) / 2
+            cv.drawText(s, px(x).coerceIn(half + dp(1f), width - half - dp(1f)), plot.bottom + dp(15f), label)
+        }
         if (xTitle.isNotEmpty()) cv.drawText(xTitle, plot.centerX(), plot.bottom + dp(30f), label)
         label.textAlign = Paint.Align.LEFT
 
@@ -134,17 +137,38 @@ abstract class ChartView(c: Context) : View(c) {
         lines.forEachIndexed { i, s -> cv.drawText(s, r.left + pad, r.top + pad + lh * i + tipText.textSize * 0.8f, tipText) }
     }
 
+    private fun yLabel(i: Int, t: Float) = fmtTick(t) + if (i == yTicks.lastIndex) " $yUnit" else ""
+
+    private val slop = android.view.ViewConfiguration.get(c).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var dragging = false
+
+    /**
+     * Tap to show values at that point (they stay until the next touch); drag sideways to
+     * move along the chart. A vertical swipe is left to the page so it still scrolls.
+     */
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!hasData()) return false
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                parent?.requestDisallowInterceptTouchEvent(true)
-                touchX = e.x.coerceIn(plot.left, plot.right)
+            MotionEvent.ACTION_DOWN -> {
+                downX = e.x; downY = e.y; dragging = false
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touchX = null
+            MotionEvent.ACTION_MOVE -> {
+                val dx = abs(e.x - downX); val dy = abs(e.y - downY)
+                if (!dragging && dx > slop && dx > dy) {
+                    dragging = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                if (dragging) { touchX = e.x.coerceIn(plot.left, plot.right); invalidate() }
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!dragging) { touchX = e.x.coerceIn(plot.left, plot.right); invalidate() }
+                dragging = false
+            }
+            MotionEvent.ACTION_CANCEL -> dragging = false
         }
-        invalidate()
         return true
     }
 
