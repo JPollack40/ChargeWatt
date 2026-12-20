@@ -68,6 +68,8 @@ class ChargeMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
+        Watchdog.schedule(this)
         nm = getSystemService(NotificationManager::class.java)
         Notifs.createChannels(this)
         val first = Notifs.idle(this, BatteryReader.read(this))
@@ -89,6 +91,7 @@ class ChargeMonitorService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
+        running = false
         handler.removeCallbacksAndMessages(null)
         recorder.notCharging()
         recorder.close()
