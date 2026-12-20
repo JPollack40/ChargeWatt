@@ -10,18 +10,18 @@ different status-bar indicator per speed tier.
 4. Open ChargeWatt, allow notifications, tap **Start monitor**.
 
 ## What you see
-- Status bar while charging: wattage number, a bolt with tier bars, or both (pick in the app).
-- Shade: tier name and watts, volts, amps, temperature, source, battery %, session peak.
+- Status bar while charging: a lightning bolt that fills up as charging gets faster (empty = Trickle, solid = Super fast).
+- Shade: live watts (updated every 2 s) and tier, then volts, amps, temperature, source, battery %, session peak.
 - Not charging: a minimized "waiting for charger" notification (no status-bar icon).
 
 ## Tiers (edit in `Tier.kt`)
-| Bars | Tier       | Watts   |
+| Bolt | Tier       | Watts   |
 |------|------------|---------|
-| 0    | Trickle    | < 2.5   |
-| 1    | Slow       | 2.5–7.5 |
-| 2    | Standard   | 7.5–15  |
-| 3    | Fast       | 15–25   |
-| 4    | Super fast | ≥ 25    |
+| empty | Trickle    | < 2.5   |
+| ¼ full | Slow       | 2.5–7.5 |
+| ½ full | Standard   | 7.5–15  |
+| ¾ full | Fast       | 15–25   |
+| full | Super fast | ≥ 25    |
 
 ## Notes
 - Watts = battery current × battery voltage, i.e. power going *into the battery*. It's lower

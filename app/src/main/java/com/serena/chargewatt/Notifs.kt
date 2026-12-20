@@ -61,10 +61,15 @@ object Notifs {
             .build()
     }
 
-    fun charging(c: Context, r: Reading, watts: Double?, peak: Double): Notification {
-        val tier = watts?.let { Tier.of(it) }
-        val title = if (watts == null || tier == null) "Charging · reading…"
-                    else "${tier.label} · ${"%.1f".format(watts)} W"
+    /**
+     * [r].watts is the live reading (refreshed every 2 s) and leads the title. [avg] is the
+     * ~10 s average, used for the tier so the bolt doesn't flicker between tiers.
+     */
+    fun charging(c: Context, r: Reading, avg: Double?, peak: Double): Notification {
+        val tier = avg?.let { Tier.of(it) }
+        val live = r.watts ?: avg
+        val title = if (live == null || tier == null) "Charging · reading…"
+                    else "${"%.1f".format(live)} W · ${tier.label}"
         val text = buildString {
             append("%.2f V".format(r.volts))
             r.amps?.let { append(" · %.2f A".format(it)) }
@@ -73,7 +78,8 @@ object Notifs {
         val sub = "${BatteryReader.sourceName(r.plugged)} · ${r.level}% · peak ${"%.1f".format(peak)} W"
 
         return Notification.Builder(c, CH_CHARGING)
-            .setSmallIcon(Icon.createWithBitmap(IconRenderer.render(watts, tier, Prefs.iconMode(c))))
+            .setSmallIcon(Icon.createWithBitmap(IconRenderer.statusIcon(tier)))
+            .setLargeIcon(IconRenderer.bolt(128, IconRenderer.fillFor(tier), tier?.color ?: 0xFF9E9E9E.toInt()))
             .setContentTitle(title)
             .setContentText(text)
             .setSubText(sub)

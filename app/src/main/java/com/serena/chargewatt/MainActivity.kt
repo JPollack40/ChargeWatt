@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -41,13 +42,6 @@ class MainActivity : Activity() {
         toggle = Button(this).apply { setOnClickListener { toggleMonitor() } }
         col.addView(toggle)
 
-        col.addView(header("Status bar icon"))
-        col.addView(radios(
-            listOf("Wattage number" to IconMode.NUMBER, "Tier (bolt + bars)" to IconMode.TIER,
-                   "Number + tier bars" to IconMode.BOTH),
-            Prefs.iconMode(this)
-        ) { Prefs.setIconMode(this, it) })
-
         col.addView(header("Current unit (change if watts look 1000× off)"))
         col.addView(radios(
             listOf("Auto" to CurrentUnit.AUTO, "Microamps (µA)" to CurrentUnit.MICROAMPS,
@@ -60,14 +54,21 @@ class MainActivity : Activity() {
         col.addView(live)
 
         col.addView(header("Tiers"))
-        col.addView(TextView(this).apply {
-            text = Tier.entries.joinToString("\n") { t ->
-                val next = Tier.entries.getOrNull(t.ordinal + 1)?.minWatts
-                val range = if (next == null) "≥ ${fmt(t.minWatts)} W" else "${fmt(t.minWatts)}–${fmt(next)} W"
-                "${"▮".repeat(t.bars)}${"▯".repeat(4 - t.bars)}  ${t.label}  ($range)"
-            }
-            textSize = 15f
-        })
+        // One line per tier, led by the same filling bolt the status bar shows.
+        val iconPx = (22 * resources.displayMetrics.density).toInt()
+        Tier.entries.forEach { t ->
+            val next = Tier.entries.getOrNull(t.ordinal + 1)?.minWatts
+            val range = if (next == null) "≥ ${fmt(t.minWatts)} W" else "${fmt(t.minWatts)}–${fmt(next)} W"
+            col.addView(TextView(this).apply {
+                text = "${t.label}  ($range)"
+                textSize = 15f
+                val d = BitmapDrawable(resources, IconRenderer.bolt(96, IconRenderer.fillFor(t), t.color))
+                d.setBounds(0, 0, iconPx, iconPx)
+                setCompoundDrawables(d, null, null, null)
+                compoundDrawablePadding = iconPx / 2
+                setPadding(0, iconPx / 6, 0, iconPx / 6)
+            })
+        }
 
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
 
