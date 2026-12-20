@@ -20,7 +20,10 @@ class ChargeMonitorService : Service() {
 
     companion object {
         private const val CHARGING_MS = 2_000L
-        private const val IDLE_MS = 15_000L
+        // Backstop for when Samsung holds back the plug-in broadcasts (seen on the Fold 8:
+        // POWER_CONNECTED never arrived, so the switch waited for this poll). Reading the
+        // sticky battery intent is cheap.
+        private const val IDLE_MS = 5_000L
         private const val SMOOTHING = 5 // samples averaged (~10 s)
 
         fun start(c: Context) = c.startForegroundService(Intent(c, ChargeMonitorService::class.java))
@@ -39,9 +42,18 @@ class ChargeMonitorService : Service() {
         }
     }
 
-    // Plug/unplug: react immediately instead of waiting for the idle poll.
+    private var lastPlugged = -1
+
+    // Plug/unplug: react immediately instead of waiting for the idle poll. BATTERY_CHANGED
+    // arrives the moment the charger is detected; it also fires every level change, so only
+    // a change in plugged state re-runs the loop early.
     private val powerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_BATTERY_CHANGED) {
+                val plugged = intent.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0)
+                if (plugged == lastPlugged) return
+                lastPlugged = plugged
+            }
             handler.removeCallbacks(loop)
             handler.post(loop)
         }
@@ -62,6 +74,7 @@ class ChargeMonitorService : Service() {
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(powerReceiver, f, RECEIVER_NOT_EXPORTED)
         else registerReceiver(powerReceiver, f)
